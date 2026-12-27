@@ -1,8 +1,8 @@
 /* Fapreactor для HentaiPark: стрічка, теги, фото та GIF. 18+ */
 Park.register({
-  key: 'fapreactor', name: 'Fapreactor', version: '0.0.1', minAppVersion: '0.14.0',
+  key: 'fapreactor', name: 'Fapreactor', version: '0.0.2', minAppVersion: '0.14.0',
   type: 'article', category: 'feed', color: '#d9822b',
-  homepage: 'https://fapreactor.com/', domains: ['fapreactor.com', 'reactor.cc'],
+  homepage: 'https://fapreactor.com/', domains: ['fapreactor.com', 'reactor.cc', 'joyreactor.cc', 'joyreactor.com', 'pornreactor.cc', 'thatpervert.com'],
   network: {mode: 'native', vpnHint: true},
   imageHeaders: {Referer: 'https://fapreactor.com/'},
   linkPatterns: ['fapreactor\\.com/post/(\\d+)'], idPattern: '^(\\d+)$',
