@@ -49,6 +49,42 @@
       "file": "pornpics.js",
       "apiVersion": 2,
       "sha256": "265859fed2fd122ddd240c4a583e1e6f8ac576ee4d04eff3ce571ff24c6cee62"
+    },
+    {
+      "key": "drtuber",
+      "name": "DrTuber",
+      "version": "0.0.1",
+      "minAppVersion": "0.14.0",
+      "type": "video",
+      "category": "adult",
+      "description": "DrTuber 18+",
+      "file": "drtuber.js",
+      "apiVersion": 2,
+      "sha256": "a0899daa6dacc04a28ae4f9cde55aa8be754e29aac4de8a19279cda18abedd02"
+    },
+    {
+      "key": "hqporner",
+      "name": "HQporner",
+      "version": "0.0.1",
+      "minAppVersion": "0.14.0",
+      "type": "video",
+      "category": "adult",
+      "description": "HQporner 18+",
+      "file": "hqporner.js",
+      "apiVersion": 2,
+      "sha256": "d2bb949439df90b295fb849a436d5a1e5be797019750baae01f72888687efe11"
+    },
+    {
+      "key": "oglaf",
+      "name": "Oglaf",
+      "version": "0.0.1",
+      "minAppVersion": "0.14.0",
+      "type": "article",
+      "category": "feed",
+      "description": "Oglaf 18+",
+      "file": "oglaf.js",
+      "apiVersion": 2,
+      "sha256": "fa18ceb0eedd285bf34c9fa4f0c182854e1ff58373b927bf3de518bfbed50b6a"
     }
   ]
 }
