@@ -1,0 +1,54 @@
+{
+  "name": "park-erome",
+  "apiVersion": 2,
+  "sources": [
+    {
+      "key": "youporn",
+      "name": "YouPorn",
+      "version": "0.0.1",
+      "minAppVersion": "0.14.0",
+      "type": "video",
+      "category": "adult",
+      "description": "YouPorn 18+",
+      "file": "youporn.js",
+      "apiVersion": 2,
+      "sha256": "3cedcc7575d20e20b5d04dc83c7266104c39ca3854c87250d2816a5260680393"
+    },
+    {
+      "key": "tube8",
+      "name": "Tube8",
+      "version": "0.0.1",
+      "minAppVersion": "0.14.0",
+      "type": "video",
+      "category": "adult",
+      "description": "Tube8 18+",
+      "file": "tube8.js",
+      "apiVersion": 2,
+      "sha256": "db7eba75e00a8169261cb894d02d1b4aca2508399cb6b5d6099da0d2527cd336"
+    },
+    {
+      "key": "tnaflix",
+      "name": "TNAFlix",
+      "version": "0.0.1",
+      "minAppVersion": "0.14.0",
+      "type": "video",
+      "category": "adult",
+      "description": "TNAFlix 18+",
+      "file": "tnaflix.js",
+      "apiVersion": 2,
+      "sha256": "b1939bf19a8d3cead4494f87e4529c451eab5907657b3eb1f8222919bf806684"
+    },
+    {
+      "key": "pornpics",
+      "name": "PornPics",
+      "version": "0.0.1",
+      "minAppVersion": "0.14.0",
+      "type": "article",
+      "category": "feed",
+      "description": "PornPics 18+",
+      "file": "pornpics.js",
+      "apiVersion": 2,
+      "sha256": "265859fed2fd122ddd240c4a583e1e6f8ac576ee4d04eff3ce571ff24c6cee62"
+    }
+  ]
+}
