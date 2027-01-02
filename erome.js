@@ -1,6 +1,7 @@
 /* EroMe для HentaiPark (apiVersion 2). Фото та відео з публічних альбомів. */
 Park.register({
-  key: 'erome', name: 'EroMe', version: '0.0.5', minAppVersion: '0.14.0',
+  apiVersion: 2,
+  key: 'erome', name: 'EroMe', version: '0.0.6', minAppVersion: '0.14.0',
   type: 'article', category: 'feed', color: '#eb6395',
   homepage: 'https://www.erome.com/', domains: ['erome.com'],
   network: {mode: 'native', vpnHint: true},
@@ -51,9 +52,19 @@ Park.register({
     {key: 'q_onlyfans', label: 'OnlyFans'},
   ],
 
+
+  // Text screening only. This cannot verify age from pixels.
+  blocked(value) {
+    const s = String(value || '').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/[_-]+/g,' ');
+    return /loli|shota|child|\bkids?\b|teen|young|school|under\s*age|under\s*18|toddler|infant|\bminor[s]?\b|flat.?chest|prepub|jailbait|leak|hidden cam|revenge porn|неповноліт|несовершеннолет|підліт|подрост|школяр|школьни|малоліт|малолет|未成年|幼女|小学生|\b(?:[1-9]|1[0-7])\s*(?:yo\b|y\.o|yrs?\b|years?|рік|рок|лет|год|歳)|\bage\s*[:=]?\s*(?:[1-9]|1[0-7])\b/i.test(s);
+  },
   abs(value) {
     if (!value) return '';
-    try { return new URL(value, 'https://www.erome.com/').href; } catch (_) { return ''; }
+    try {
+      const u = new URL(value, 'https://www.erome.com/');
+      return u.protocol === 'https:' && !u.username && !u.password && !u.port &&
+        /(^|\.)erome\.com$/i.test(u.hostname) ? u.href : '';
+    } catch (_) { return ''; }
   },
   async page(path) {
     const r = await this.http.get('https://www.erome.com' + path, {timeout: 30000});
@@ -62,8 +73,11 @@ Park.register({
   },
   async list(path, page) {
     const doc = await this.page(path + (path.includes('?') ? '&' : '?') + 'page=' + page);
+    const cards = [...doc.querySelectorAll('div.album')];
     const items = [], seen = new Set();
-    for (const card of doc.querySelectorAll('div.album')) {
+    for (const card of cards) {
+      const title = Park.html.text(card.querySelector('.album-title'));
+      if (!title || this.blocked(title + ' ' + card.textContent)) continue;
       const link = card.querySelector('a[href*="/a/"]');
       const id = /\/a\/([A-Za-z0-9]+)/.exec(link?.getAttribute('href') || '')?.[1];
       if (!id || seen.has(id)) continue;
@@ -71,12 +85,17 @@ Park.register({
       const img = card.querySelector('img.album-thumbnail') || card.querySelector('img');
       items.push({
         id, mediaKind: 'article',
-        title: Park.html.text(card.querySelector('.album-title')) || id,
+        title,
         cover: this.abs(img?.getAttribute('data-src') || img?.getAttribute('src')),
         url: 'https://www.erome.com/a/' + id,
       });
     }
-    return {items, page, hasNext: items.length > 0};
+    return {items, page, hasNext: cards.length > 0 && [...doc.querySelectorAll('a[href]')].some(a => {
+      const href = this.abs(a.getAttribute('href'));
+      if (!href) return false;
+      const u = new URL(href), current = new URL(path, this.homepage);
+      return u.pathname === current.pathname && u.searchParams.get('page') === String(Number(page)+1);
+    })};
   },
   async feed(key, {page = 1} = {}) {
     if (key.startsWith('q_')) return this.search({keyword: key.slice(2).replace(/-/g, ' '), page});
@@ -84,7 +103,7 @@ Park.register({
   },
   async search({keyword, page = 1} = {}) {
     const q = String(keyword || '').trim();
-    if (!q) return {items: [], page: 1, hasNext: false};
+    if (!q || this.blocked(q)) return {items: [], page: 1, hasNext: false};
     return this.list('/search?q=' + encodeURIComponent(q), page);
   },
 
@@ -92,7 +111,11 @@ Park.register({
   async album(id) {
     if (!/^[A-Za-z0-9]+$/.test(String(id))) throw Park.error('NOT_FOUND', 'Неправильний ID');
     const doc = await this.page('/a/' + id), blocks = [], videos = {};
+    const title = Park.html.text(doc.querySelector('h1'));
+    if (!title || this.blocked(title)) throw Park.error('NOT_FOUND', 'Альбом недоступний');
     for (const group of doc.querySelectorAll('.media-group')) {
+      const labels = [...group.querySelectorAll('[alt],[title]')].map(n => [n.getAttribute('alt'), n.getAttribute('title')].join(' '));
+      if (this.blocked([group.textContent, ...labels].join(' '))) continue;
       const video = group.querySelector('video');
       if (video) {
         const sources = [...video.querySelectorAll('source')].map((s) => {
@@ -126,7 +149,8 @@ Park.register({
   },
   async videos(id, videoId) {
     const {videos} = await this.album(id);
-    const list = videos[videoId] || videos.v0;
+    const key = videoId == null || videoId === '_' ? 'v0' : videoId;
+    const list = /^v[0-9]+$/.test(key) && videos[key];
     if (!list) throw Park.error('NOT_FOUND', 'Відео не знайдено');
     return list;
   },
