@@ -1,6 +1,6 @@
 /* EroMe для HentaiPark (apiVersion 2). Фото та відео з публічних альбомів. */
 Park.register({
-  key: 'erome', name: 'EroMe', version: '0.0.4', minAppVersion: '0.14.0',
+  key: 'erome', name: 'EroMe', version: '0.0.5', minAppVersion: '0.14.0',
   type: 'article', category: 'feed', color: '#eb6395',
   homepage: 'https://www.erome.com/', domains: ['erome.com'],
   network: {mode: 'native', vpnHint: true},
@@ -9,9 +9,47 @@ Park.register({
   linkPatterns: ['erome\\.com/a/([A-Za-z0-9]+)'],
   defaultFeed: 'hot',
   feeds: [{key: 'hot', label: 'Популярне'}, {key: 'new', label: 'Нове'},
-    {key: 'q_ukrainian', label: 'Українське'}, {key: 'q_russian', label: 'Російське'},
-    {key: 'q_amateur', label: 'Аматорське'}, {key: 'q_milf', label: 'MILF'},
-    {key: 'q_couple', label: 'Пари'}, {key: 'q_lingerie', label: 'Білизна'}],
+    {key: 'q_ukrainian', label: 'Українське'},
+    {key: 'q_russian', label: 'Російське'},
+    {key: 'q_amateur', label: 'Аматорське'},
+    {key: 'q_homemade', label: 'Домашнє'},
+    {key: 'q_couple', label: 'Пари'},
+    {key: 'q_milf', label: 'MILF'},
+    {key: 'q_mature', label: 'Зрілі'},
+    {key: 'q_wife', label: 'Дружини'},
+    {key: 'q_hotwife', label: 'Hotwife'},
+    {key: 'q_blonde', label: 'Блондинки'},
+    {key: 'q_brunette', label: 'Брюнетки'},
+    {key: 'q_redhead', label: 'Руді'},
+    {key: 'q_big-tits', label: 'Великі груди'},
+    {key: 'q_small-tits', label: 'Малі груди'},
+    {key: 'q_big-ass', label: 'Великі сідниці'},
+    {key: 'q_curvy', label: 'Пишні'},
+    {key: 'q_fit', label: 'Спортивні'},
+    {key: 'q_tattoo', label: 'Тату'},
+    {key: 'q_lingerie', label: 'Білизна'},
+    {key: 'q_stockings', label: 'Панчохи'},
+    {key: 'q_latex', label: 'Латекс'},
+    {key: 'q_cosplay', label: 'Косплей'},
+    {key: 'q_pov', label: 'POV'},
+    {key: 'q_blowjob', label: 'Мінет'},
+    {key: 'q_anal', label: 'Анал'},
+    {key: 'q_creampie', label: 'Кремпай'},
+    {key: 'q_squirt', label: 'Сквірт'},
+    {key: 'q_threesome', label: 'Утрьох'},
+    {key: 'q_lesbian', label: 'Лесбійки'},
+    {key: 'q_solo', label: 'Соло'},
+    {key: 'q_masturbation', label: 'Мастурбація'},
+    {key: 'q_toys', label: 'Іграшки'},
+    {key: 'q_massage', label: 'Масаж'},
+    {key: 'q_shower', label: 'Душ'},
+    {key: 'q_public', label: 'Публічне'},
+    {key: 'q_outdoor', label: 'На природі'},
+    {key: 'q_car', label: 'В авто'},
+    {key: 'q_rough', label: 'Жорстко'},
+    {key: 'q_bdsm', label: 'BDSM'},
+    {key: 'q_onlyfans', label: 'OnlyFans'},
+  ],
 
   abs(value) {
     if (!value) return '';
@@ -41,7 +79,7 @@ Park.register({
     return {items, page, hasNext: items.length > 0};
   },
   async feed(key, {page = 1} = {}) {
-    if (key.startsWith('q_')) return this.search({keyword: key.slice(2), page});
+    if (key.startsWith('q_')) return this.search({keyword: key.slice(2).replace(/-/g, ' '), page});
     return this.list(key === 'new' ? '/explore/new' : '/explore', page);
   },
   async search({keyword, page = 1} = {}) {
