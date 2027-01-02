@@ -1,10 +1,5 @@
-// HentaiPark API v2. Text catalogue. Reviewed playback only. Never load third-party covers.
-// Add a record only after independently verifying all participants were
-// adults at recording time and consented to distribution. Match exact IDs,
-// album title and filename. Never auto-populate this list from the site.
-// Schema: {album: "...", title: "...", file: "...", filename: "..."}
+// HentaiPark API v2. BAlbums uses Bunkr's own player in WebView.
 (() => {
-  const reviewed = [];
   const home = 'https://balbums.st/';
   const host = 'https://bunkr.cr';
   const feeds = [
@@ -19,40 +14,27 @@
   ];
   const clean = el => (el?.textContent || '').trim().replace(/\s+/g,' ');
   const valid = id => typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id);
-  // Titles are screened separately from media. No unreviewed thumbnails.
+  // Screen explicit age indicators in metadata. No pixel-level age estimation.
   function excluded(value) {
     const t = String(value || '').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g,'').replace(/[_-]+/g,' ');
-    return !t.trim() || /underage|under\s*18|minor|child|\bkids?\b|teen|young|loli|shota|school|leak|hidden cam|revenge porn|неповноліт|несовершеннолет|підліт|подрост|школяр|школьни|малолет|малоліт|злив|слив|未成年|幼女|\b(?:[1-9]|1[0-7])\s*(?:yo\b|y\.o|yrs?\b|years?|рок|лет|год|歳)/i.test(t);
+    return !t.trim() || /underage|under\s*18|\bminors?\b|child|\bkids?\b|preteen|loli|shota|неповноліт|несовершеннолет|підліт|подрост|школяр|школьни|малолет|малоліт|未成年|幼女|\b(?:[1-9]|1[0-7])\s*(?:yo\b|y\.o|yrs?\b|years?|рок|лет|год|歳)/i.test(t);
   }
-  function metadata(album,title) {
-    return {id:'album:'+album,title:'[Опис] '+title,cover:'',tags:[]};
+  function image(value) {
+    if (!value) return '';
+    try {
+      const u = new URL(value,host);
+      if (u.protocol==='https:' && !u.username && !u.password && !u.port &&
+          /(^|\.)(scdn\.st|bunkr\.ru|bunkr\.cr)$/.test(u.hostname)) return u.href;
+    } catch (_) {}
+    return '';
   }
-  const allowed = reviewed.filter(r => valid(r.album) && valid(r.file) &&
-    r.title && /\.mp4$/i.test(r.filename) &&
-    !excluded(r.title+' '+r.filename));
-  const idOf = r => r.album + '.' + r.file;
-  const item = r => ({
-    id:idOf(r), title:r.title+' · '+r.file, cover:'', tags:[],
-    url:host+'/f/'+r.file
-  });
-  function fileId(a) {
-    const u = new URL(a.getAttribute('href'), host);
-    return u.origin === host && !u.username && !u.password &&
-      /^\/f\/([A-Za-z0-9_-]+)$/.exec(u.pathname)?.[1];
-  }
-  function albumFiles(doc) {
-    const files = new Map();
-    for (const box of doc.querySelectorAll('.theItem')) {
-      const a = box.querySelector('a[aria-label="download"][href]');
-      if (!a || !box.querySelector('.type-Video')) continue;
-      const filename = clean(box.querySelector('.theName'));
-      if (!/\.mp4$/i.test(filename)) continue;
-      try {
-        const key = fileId(a);
-        if (key) files.set(key, filename);
-      } catch { /* skip malformed links */ }
-    }
-    return files;
+  function source(value) {
+    if (!value) return null;
+    try {
+      const u = new URL(value,host);
+      if (u.origin!==host || u.username || u.password) return null;
+      return /^\/([avfi])\/([A-Za-z0-9_-]+)\/?$/.exec(u.pathname);
+    } catch (_) { return null; }
   }
   const ranks = {
     topalbums:['a','24h','Альбом'], topvideos:['v','24h','Відео'],
@@ -61,23 +43,20 @@
   function cards(doc, kind='a') {
     const rows = new Map();
     for (const a of doc.querySelectorAll('a.card-hover[href]')) {
-      const match = /^https:\/\/bunkr\.cr\/([avfi])\/([A-Za-z0-9_-]+)$/.exec(a.getAttribute('href'));
+      const match = source(a.getAttribute('href'));
       const title = clean(a.querySelector('h3'));
-      if (match && match[1]===kind && title) rows.set(match[2],title);
+      if (match && match[1]===kind && !excluded(title)) {
+        rows.set(match[2],{title,cover:image(a.querySelector('img')?.getAttribute('src'))});
+      }
     }
     return rows;
   }
   function formatRows(rows, sort, page) {
-    const items = [], rank = ranks[sort];
-    for (const [key,title] of rows) {
+    const items = [], kind = ranks[sort]?.[0] || 'a';
+    for (const [key,{title,cover}] of rows) {
       if (excluded(title)) continue;
-      if (rank && rank[0]!=='a') {
-        items.push({id:[sort,page,key].join(':'),title:'['+rank[2]+'] '+title,cover:'',tags:[]});
-        continue;
-      }
-      const matches = allowed.filter(r=>r.album===key && r.title===title);
-      if (matches.length) items.push(...matches.map(item));
-      else items.push(metadata(key,title));
+      const id = kind==='a' ? 'album:'+key : [sort,page,key].join(':');
+      items.push({id,title,cover,tags:[],url:host+'/'+kind+'/'+key});
     }
     return items;
   }
@@ -87,7 +66,7 @@
     if (!Array.isArray(data?.albums)) throw Park.error('PARSE','Невідомий формат Live');
     const rows = new Map();
     for (const row of data.albums) {
-      if (valid(row?.identifier) && typeof row.name==='string') rows.set(row.identifier,row.name.trim());
+      if (valid(row?.identifier) && typeof row.name==='string') rows.set(row.identifier,{title:row.name.trim(),cover:image(row.thumbnail)});
     }
     return {items:formatRows(rows,'live',page),page,hasNext:false};
   }
@@ -116,47 +95,57 @@
     });
     return {items,page,hasNext};
   }
-  async function resolve(ctx,id) {
-    const r = allowed.find(x=>idOf(x)===id);
-    if (!r) throw Park.error('NOT_FOUND','Відео не перевірене');
-    const doc = Park.html.parse(await ctx.http.text(host+'/a/'+r.album));
-    if (clean(doc.querySelector('h1'))!==r.title || albumFiles(doc).get(r.file)!==r.filename)
-      throw Park.error('NOT_FOUND','Альбом або файл змінився');
-    return r;
+  function locationOf(id) {
+    const m = /^album:([A-Za-z0-9_-]+)$/.exec(String(id));
+    if (m) return {album:true,url:host+'/a/'+m[1]};
+    const file = /^(topvideos|topimages|topfiles):[1-9]\d*:([A-Za-z0-9_-]+)$/.exec(String(id));
+    if (!file) throw Park.error('NOT_FOUND','Невідомий формат ID');
+    return {album:false,url:host+'/'+ranks[file[1]][0]+'/'+file[2]};
+  }
+  async function load(ctx,id) {
+    const {url,album}=locationOf(id);
+    const doc=Park.html.parse(await ctx.http.text(url));
+    const title=clean(doc.querySelector('h1'));
+    if (!title) throw Park.error('PARSE','Не знайдено заголовок Bunkr');
+    if (excluded(title)) throw Park.error('NOT_FOUND','Матеріал недоступний');
+    let cover=image(doc.querySelector('meta[property="og:image"]')?.getAttribute('content'));
+    const pages=new Map(), chapters=[];
+    if (album) {
+      cover='';
+      for (const el of doc.querySelectorAll('.theItem')) {
+        const a=el.querySelector('a[aria-label="download"][href]');
+        const link=source(a?.getAttribute('href'));
+        const name=clean(el.querySelector('.theName')) || el.getAttribute('title');
+        if (!link || link[1]==='a' || excluded(name)) continue;
+        const key=link[1]+'_'+link[2];
+        if (pages.has(key)) continue;
+        const kind=el.querySelector('.type-Video')?'Відео':el.querySelector('.type-Image')?'Фото':'Файл';
+        pages.set(key,host+'/'+link[1]+'/'+link[2]);
+        chapters.push({id:key,title:kind+' '+(chapters.length+1)+' · '+name});
+        if (!cover) cover=image(el.querySelector('img.grid-images_box-img')?.getAttribute('src'));
+      }
+      if (!chapters.length) throw Park.error('PARSE','У розмітці альбому немає доступних файлів');
+    }
+    const detail={id,title,url,cover,tags:[],authors:[],chapters:album?chapters:null,
+      description:album?'Файлів на сторінці: '+chapters.length:'Відкрити на Bunkr'};
+    return {detail,pages};
   }
   Park.register({
-    key:'balbums', name:'BAlbums · каталог', apiVersion:2, version:'0.1.3',
+    key:'balbums', name:'BAlbums · WebView', apiVersion:2, version:'0.2.0',
     minAppVersion:'0.14.0', type:'video', category:'adult', homepage:home,
     network:{mode:'native'},
-    imageHeaders:{Referer:home},
-    domains:['balbums.st','bunkr.cr'], defaultFeed:'latest', feeds,
+    imageHeaders:{Referer:host+'/'},
+    domains:['balbums.st','bunkr.cr','scdn.st','bunkr.ru'], defaultFeed:'latest', feeds,
     async feed(key,req={}) { return listing(this,key,{page:req.page}); },
     async search(req={}) { return listing(this,'latest',req); },
-    async detail(id) {
-      const ranked = /^(topvideos|topfiles|topimages):([1-9]\d*):([A-Za-z0-9_-]+)$/.exec(String(id));
-      if (ranked) {
-        const result = await listing(this,ranked[1],{page:Number(ranked[2])});
-        const entry = result.items.find(it=>it.id===id);
-        if (!entry) throw Park.error('NOT_FOUND','Рейтинг змінився. Оновіть вкладку.');
-        return {...entry,chapters:null,description:(ranked[1]==='topvideos'?'Рейтинг за 24 години.':'Рейтинг за весь час.')+' Лише опис.'};
-      }
-      const match = /^album:([A-Za-z0-9_-]+)$/.exec(String(id));
-      if (match) {
-        const doc = Park.html.parse(await this.http.text(host+'/a/'+match[1]));
-        const title = clean(doc.querySelector('h1'));
-        if (excluded(title)) throw Park.error('NOT_FOUND','Недоступний альбом');
-        const count = albumFiles(doc).size;
-        return {...metadata(match[1],title),chapters:null,
-          description:'MP4 у розмітці альбому: '+count+'. Доступний лише опис. Відео не перевірені.'};
-      }
-      const r = await resolve(this,id);
-      return {...item(r),description:r.filename,chapters:null};
-    },
-    // The fixture contains file pages only. Do not treat them as streams.
+    async detail(id) { return (await load(this,id)).detail; },
     async webVideo(id,episodeId='_') {
-      if (String(id).includes(':')) throw Park.error('UNSUPPORTED','Доступний лише опис');
-      if (episodeId!=='_') throw Park.error('NOT_FOUND','Невідомий епізод');
-      return {url:item(await resolve(this,id)).url,navigationDomains:['bunkr.cr'],frameDomains:['bunkr.cr']};
+      const {detail,pages}=await load(this,id);
+      const single=episodeId==null || episodeId==='' || episodeId==='_';
+      const url=pages.size ? (single ? detail.url : pages.get(episodeId))
+                           : (single ? detail.url : null);
+      if (!url) throw Park.error('NOT_FOUND','Файл відсутній на сторінці альбому');
+      return {url,navigationDomains:['bunkr.cr'],frameDomains:['bunkr.cr']};
     }
   });
 })();
