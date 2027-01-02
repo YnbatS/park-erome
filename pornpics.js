@@ -1,14 +1,12 @@
 /* PornPics для HentaiPark: фотогалереї. 18+ */
 Park.register({
-  key: 'pornpics', name: 'PornPics', version: '0.0.2', minAppVersion: '0.14.0',
+  key: 'pornpics', name: 'PornPics', version: '0.0.3', minAppVersion: '0.14.0',
   type: 'article', category: 'feed', color: '#2b7a78',
   homepage: 'https://www.pornpics.com/', domains: ['pornpics.com'],
   network: {mode: 'native', vpnHint: true},
   imageHeaders: {Referer: 'https://www.pornpics.com/'},
   defaultFeed: 'recent', feeds: [{key: 'recent', label: 'Нове'}, {key: 'popular', label: 'Популярне'},
-    {key: 'milf', label: 'MILF'}, {key: 'amateur', label: 'Аматорське'}, {key: 'lingerie', label: 'Білизна'}, {key: 'blonde', label: 'Блондинки'},
-    {key: 'redhead', label: 'Руді'}, {key: 'brunette', label: 'Брюнетки'}, {key: 'big-tits', label: 'Великі груди'}, {key: 'ass', label: 'Сідниці'},
-    {key: 'stockings', label: 'Панчохи'}, {key: 'ukrainian', label: 'Українки'}, {key: 'russian', label: 'Росіянки'}],
+    {key: 'milf', label: 'MILF'}, {key: 'amateur', label: 'Аматорське'}, {key: 'lingerie', label: 'Білизна'}, {key: 'blonde', label: 'Блондинки'}, {key: 'ukrainian', label: 'Українки'}, {key: 'russian', label: 'Росіянки'}],
 
   async doc(path) {
     const r = await this.http.get('https://www.pornpics.com' + path, {timeout: 30000});
