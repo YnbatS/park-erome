@@ -1,6 +1,6 @@
 /* EroMe для HentaiPark (apiVersion 2). Фото та відео з публічних альбомів. */
 Park.register({
-  key: 'erome', name: 'EroMe', version: '0.0.2', minAppVersion: '0.14.0',
+  key: 'erome', name: 'EroMe', version: '0.0.3', minAppVersion: '0.14.0',
   type: 'article', category: 'feed', color: '#eb6395',
   homepage: 'https://www.erome.com/', domains: ['erome.com'],
   network: {mode: 'native', vpnHint: true},
@@ -8,7 +8,10 @@ Park.register({
   imageHeaders: {Referer: 'https://www.erome.com/'},
   linkPatterns: ['erome\\.com/a/([A-Za-z0-9]+)'],
   defaultFeed: 'hot',
-  feeds: [{key: 'hot', label: 'Популярне'}, {key: 'new', label: 'Нове'}],
+  feeds: [{key: 'hot', label: 'Популярне'}, {key: 'new', label: 'Нове'},
+    {key: 'q:ukrainian', label: 'Українське'}, {key: 'q:russian', label: 'Російське'},
+    {key: 'q:amateur', label: 'Аматорське'}, {key: 'q:milf', label: 'MILF'},
+    {key: 'q:couple', label: 'Пари'}, {key: 'q:lingerie', label: 'Білизна'}],
 
   abs(value) {
     if (!value) return '';
@@ -38,6 +41,7 @@ Park.register({
     return {items, page, hasNext: items.length > 0};
   },
   async feed(key, {page = 1} = {}) {
+    if (key.startsWith('q:')) return this.search({keyword: key.slice(2), page});
     return this.list(key === 'new' ? '/explore/new' : '/explore', page);
   },
   async search({keyword, page = 1} = {}) {

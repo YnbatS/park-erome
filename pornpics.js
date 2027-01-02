@@ -1,11 +1,14 @@
 /* PornPics для HentaiPark: фотогалереї. 18+ */
 Park.register({
-  key: 'pornpics', name: 'PornPics', version: '0.0.1', minAppVersion: '0.14.0',
+  key: 'pornpics', name: 'PornPics', version: '0.0.2', minAppVersion: '0.14.0',
   type: 'article', category: 'feed', color: '#2b7a78',
   homepage: 'https://www.pornpics.com/', domains: ['pornpics.com'],
   network: {mode: 'native', vpnHint: true},
   imageHeaders: {Referer: 'https://www.pornpics.com/'},
-  defaultFeed: 'recent', feeds: [{key: 'recent', label: 'Нове'}, {key: 'popular', label: 'Популярне'}],
+  defaultFeed: 'recent', feeds: [{key: 'recent', label: 'Нове'}, {key: 'popular', label: 'Популярне'},
+    {key: 'milf', label: 'MILF'}, {key: 'amateur', label: 'Аматорське'}, {key: 'lingerie', label: 'Білизна'}, {key: 'blonde', label: 'Блондинки'},
+    {key: 'redhead', label: 'Руді'}, {key: 'brunette', label: 'Брюнетки'}, {key: 'big-tits', label: 'Великі груди'}, {key: 'ass', label: 'Сідниці'},
+    {key: 'stockings', label: 'Панчохи'}, {key: 'ukrainian', label: 'Українки'}, {key: 'russian', label: 'Росіянки'}],
 
   async doc(path) {
     const r = await this.http.get('https://www.pornpics.com' + path, {timeout: 30000});
@@ -24,7 +27,19 @@ Park.register({
     }
     return {items, page, hasNext: false};
   },
-  async feed(key) { return this.list(key === 'popular' ? '/popular/' : '/recent/', 1); },
+  // Наступні сторінки сайт віддає списком JSON
+  async feed(key, {page = 1} = {}) {
+    const path = '/' + key + '/';
+    if (page === 1) { const first = await this.list(path, 1); return {...first, hasNext: first.items.length > 0}; }
+    const r = await this.http.get('https://www.pornpics.com' + path, {params: {limit: 20, offset: (page - 1) * 20}, timeout: 30000});
+    let rows;
+    try { rows = r.json(); } catch (_) { return {items: [], page, hasNext: false}; }
+    const items = rows.map((g) => {
+      const id = /\/galleries\/([\w-]+)/.exec(g.g_url || '')?.[1];
+      return id && {id, mediaKind: 'article', title: g.desc || id, cover: g.t_url_460 || g.t_url, url: g.g_url};
+    }).filter(Boolean);
+    return {items, page, hasNext: items.length > 0};
+  },
   async search({keyword} = {}) {
     const q = String(keyword || '').trim();
     return q ? this.list('/?q=' + encodeURIComponent(q), 1) : {items: [], page: 1, hasNext: false};
