@@ -9,6 +9,11 @@
   const host = 'https://bunkr.cr';
   const feeds = [
     {key:'latest', label:'Нові'},
+    {key:'live',label:'Live · альбоми'},
+    {key:'topalbums',label:'Топ альбомів · 24 год'},
+    {key:'topvideos',label:'Топ відео · 24 год'},
+    {key:'topfiles',label:'Топ файлів · весь час'},
+    {key:'topimages',label:'Топ фото · весь час'},
     {key:'oldest', label:'Старі'},
     {key:'files', label:'За кількістю файлів'}
   ];
@@ -49,37 +54,63 @@
     }
     return files;
   }
-  function cards(doc) {
-    const albums = new Map();
+  const ranks = {
+    topalbums:['a','24h','Альбом'], topvideos:['v','24h','Відео'],
+    topfiles:['f','all','Файл'], topimages:['i','all','Фото']
+  };
+  function cards(doc, kind='a') {
+    const rows = new Map();
     for (const a of doc.querySelectorAll('a.card-hover[href]')) {
-      const match = /^https:\/\/bunkr\.cr\/a\/([A-Za-z0-9_-]+)$/.exec(a.getAttribute('href'));
+      const match = /^https:\/\/bunkr\.cr\/([avfi])\/([A-Za-z0-9_-]+)$/.exec(a.getAttribute('href'));
       const title = clean(a.querySelector('h3'));
-      if (match && title) albums.set(match[1], title);
+      if (match && match[1]===kind && title) rows.set(match[2],title);
     }
-    return albums;
+    return rows;
+  }
+  function formatRows(rows, sort, page) {
+    const items = [], rank = ranks[sort];
+    for (const [key,title] of rows) {
+      if (excluded(title)) continue;
+      if (rank && rank[0]!=='a') {
+        items.push({id:[sort,page,key].join(':'),title:'['+rank[2]+'] '+title,cover:'',tags:[]});
+        continue;
+      }
+      const matches = allowed.filter(r=>r.album===key && r.title===title);
+      if (matches.length) items.push(...matches.map(item));
+      else items.push(metadata(key,title));
+    }
+    return items;
+  }
+  async function live(ctx,page) {
+    if (page!==1) return {items:[],page,hasNext:false};
+    const data = JSON.parse(await ctx.http.text(home+'api/live?type=album'));
+    if (!Array.isArray(data?.albums)) throw Park.error('PARSE','Невідомий формат Live');
+    const rows = new Map();
+    for (const row of data.albums) {
+      if (valid(row?.identifier) && typeof row.name==='string') rows.set(row.identifier,row.name.trim());
+    }
+    return {items:formatRows(rows,'live',page),page,hasNext:false};
   }
   async function listing(ctx, sort, req) {
     const page = Number(req.page ?? 1);
     if (!Number.isSafeInteger(page) || page < 1 || !feeds.some(f=>f.key===sort))
       throw Park.error('PARSE','Некоректна вкладка або сторінка');
     if (req.keyword && excluded(req.keyword)) return {items:[],page,hasNext:false};
-    const url = new URL(home);
-    const params = {search:String(req.keyword || '').trim(), mode:'broad', per:'20', sort, page:String(page)};
+    if (sort==='live') return live(ctx,page);
+    const rank=ranks[sort];
+    const url = new URL(rank ? home+sort : home);
+    const params = rank ? {lapse:rank[1],page:String(page)} : {search:String(req.keyword || '').trim(), mode:'broad', per:'20', sort, page:String(page)};
     for (const [k,v] of Object.entries(params)) url.searchParams.set(k,v);
-    const doc = Park.html.parse(await ctx.http.text(url.href));
-    if (!doc.querySelector('form#searchForm')) throw Park.error('PARSE','Не знайдено форму каталогу');
-    const albums = cards(doc);
-    const items = [];
-    for (const [key,title] of albums) {
-      if (excluded(title)) continue;
-      const matches = allowed.filter(r=>r.album===key && r.title===title);
-      if (matches.length) items.push(...matches.map(item));
-      else items.push(metadata(key,title));
-    }
+    const html = await ctx.http.text(url.href);
+    const doc = Park.html.parse(html);
+    if (!rank && !doc.querySelector('form#searchForm')) throw Park.error('PARSE','Не знайдено форму каталогу');
+    const rows=cards(doc,rank ? rank[0] : 'a');
+    if (rank && !rows.size && !html.includes('NO_DATA')) throw Park.error('PARSE','Не знайдено картки рейтингу');
+    const items=formatRows(rows,sort,page);
     const hasNext = [...doc.querySelectorAll('a[href]')].some(a=>{
       try {
         const next = new URL(a.getAttribute('href'),url.href);
-        return next.origin===url.origin && next.pathname==='/' &&
+        return next.origin===url.origin && next.pathname===url.pathname && (!rank || next.searchParams.get('lapse')===rank[1]) &&
           next.searchParams.get('page')===String(page+1);
       } catch { return false; }
     });
@@ -94,7 +125,7 @@
     return r;
   }
   Park.register({
-    key:'balbums', name:'BAlbums · каталог', apiVersion:2, version:'0.1.2',
+    key:'balbums', name:'BAlbums · каталог', apiVersion:2, version:'0.1.3',
     minAppVersion:'0.14.0', type:'video', category:'adult', homepage:home,
     network:{mode:'native'},
     imageHeaders:{Referer:home},
@@ -102,6 +133,13 @@
     async feed(key,req={}) { return listing(this,key,{page:req.page}); },
     async search(req={}) { return listing(this,'latest',req); },
     async detail(id) {
+      const ranked = /^(topvideos|topfiles|topimages):([1-9]\d*):([A-Za-z0-9_-]+)$/.exec(String(id));
+      if (ranked) {
+        const result = await listing(this,ranked[1],{page:Number(ranked[2])});
+        const entry = result.items.find(it=>it.id===id);
+        if (!entry) throw Park.error('NOT_FOUND','Рейтинг змінився. Оновіть вкладку.');
+        return {...entry,chapters:null,description:(ranked[1]==='topvideos'?'Рейтинг за 24 години.':'Рейтинг за весь час.')+' Лише опис.'};
+      }
       const match = /^album:([A-Za-z0-9_-]+)$/.exec(String(id));
       if (match) {
         const doc = Park.html.parse(await this.http.text(host+'/a/'+match[1]));
@@ -116,7 +154,7 @@
     },
     // The fixture contains file pages only. Do not treat them as streams.
     async webVideo(id,episodeId='_') {
-      if (String(id).startsWith('album:')) throw Park.error('UNSUPPORTED','Доступний лише опис');
+      if (String(id).includes(':')) throw Park.error('UNSUPPORTED','Доступний лише опис');
       if (episodeId!=='_') throw Park.error('NOT_FOUND','Невідомий епізод');
       return {url:item(await resolve(this,id)).url,navigationDomains:['bunkr.cr'],frameDomains:['bunkr.cr']};
     }
