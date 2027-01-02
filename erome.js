@@ -1,6 +1,6 @@
 /* EroMe для HentaiPark (apiVersion 2). Фото та відео з публічних альбомів. */
 Park.register({
-  key: 'erome', name: 'EroMe', version: '0.0.1', minAppVersion: '0.14.0',
+  key: 'erome', name: 'EroMe', version: '0.0.2', minAppVersion: '0.14.0',
   type: 'article', category: 'feed', color: '#eb6395',
   homepage: 'https://www.erome.com/', domains: ['erome.com'],
   network: {mode: 'native', vpnHint: true},
@@ -35,7 +35,7 @@ Park.register({
         url: 'https://www.erome.com/a/' + id,
       });
     }
-    return {items, page, hasNext: items.length > 0 && !!doc.querySelector('a[rel="next"]')};
+    return {items, page, hasNext: items.length > 0};
   },
   async feed(key, {page = 1} = {}) {
     return this.list(key === 'new' ? '/explore/new' : '/explore', page);
